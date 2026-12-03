@@ -143,4 +143,6 @@ class ConversationStore:
 
 memory = MemoryStore(settings.home / "memory.json")
 tasks = TaskStore(settings.home / "tasks.json")
+# Your own bookmarks for the dashboard. Kept here, never in the repo: they can hold private IDs.
+links = JsonList(settings.home / "links.json")
 conversations = ConversationStore(settings.conversations_dir)
