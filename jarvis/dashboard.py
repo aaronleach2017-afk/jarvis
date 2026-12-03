@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable
 
 from .config import settings
-from .store import tasks
+from .store import links, tasks
 from .tools import tool
 
 Emit = Callable[[dict], Awaitable[None]]
@@ -173,6 +173,45 @@ def skill_prompt(skill_id: str, user_input: str) -> str | None:
     elif user_input:
         body += f"\n\nDetails from me: {user_input}"
     return f"Skill: {skill['name']}\n\n{body}"
+
+
+# ───────────────────────────── links ──────────────────────────────
+
+_KNOWN_SITES = {"planner.cloud.microsoft": "Planner", "tasks.office.com": "Planner",
+                "outlook.cloud.microsoft": "Outlook", "outlook.office.com": "Outlook",
+                "outlook.live.com": "Outlook", "teams.microsoft.com": "Teams",
+                "claude.ai": "Claude", "github.com": "GitHub"}
+
+
+def _default_link_name(url: str) -> str:
+    host = (urllib.parse.urlsplit(url).hostname or url).lower().removeprefix("www.")
+    if host in _KNOWN_SITES:
+        return _KNOWN_SITES[host]
+    parts = host.split(".")
+    main = parts[-2] if len(parts) >= 2 else parts[0]
+    if main in ("cloud", "office", "microsoft", "google", "io", "com") and len(parts) >= 3:
+        main = parts[-3]
+    if parts[0] not in ("app", "apps", "dashboard", "web", main) and len(parts) > 2:
+        return f"{main.capitalize()} {parts[0]}"
+    return main.capitalize()
+
+
+def list_links() -> list[dict]:
+    return links.all()
+
+
+def add_link(url: str, name: str = "") -> dict:
+    url = url.strip()
+    if not re.match(r"^https?://[^\s/]+", url):
+        raise ValueError("A link must start with http:// or https://")
+    if len(url) > 4000:
+        raise ValueError("That link is too long.")
+    name = (name.strip() or _default_link_name(url))[:60]
+    return links.add({"name": name, "url": url})
+
+
+def remove_link(link_id: str) -> bool:
+    return links.remove(link_id)
 
 
 # ───────────────────────────── vault ──────────────────────────────
@@ -496,6 +535,10 @@ def context_section() -> str:
                      f"{_daily_settings(root)[1]}.md. Use search_vault to find notes.")
     if settings.edgex:
         parts.append(f"EdgeX Foundry: core-data at {settings.edgex_data_url}; use edgex_readings for sensor data.")
+    saved = list_links()
+    if saved:
+        parts.append("The user's saved links (open them with open_url when asked, e.g. \"open my planner\"): "
+                     + "; ".join(f"{l['name']}: {l['url']}" for l in saved))
     skills = load_skills()
     if skills:
         parts.append(f"The user's skills (dashboard buttons, files in {settings.skills_dir}): "

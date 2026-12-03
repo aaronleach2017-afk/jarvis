@@ -89,6 +89,26 @@
   .skill .nm { font-size: 12.5px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .skill.folder .ic { background: rgba(77,255,166,.12); color: var(--good); }
 
+  /* ── links ── */
+  .links { flex: none; }
+  .linkrow { display: flex; flex-wrap: wrap; gap: 6px; }
+  .lnk { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 5px 9px 5px 6px; border-radius: 8px;
+    border: 1px solid var(--line); background: rgba(79,216,255,.06); color: var(--text); text-decoration: none; font-size: 12.5px; position: relative; }
+  .lnk:hover { border-color: var(--cyan); box-shadow: 0 0 10px rgba(79,216,255,.2); }
+  .lnk .lb { width: 18px; height: 18px; border-radius: 5px; flex: none; display: grid; place-items: center;
+    font: 700 10.5px var(--mono); color: #04121f; background: var(--cyan); }
+  .lnk .ln { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+  .lnk .lx { display: none; position: absolute; top: -7px; right: -7px; width: 16px; height: 16px; border-radius: 50%; padding: 0;
+    font-size: 10px; line-height: 14px; background: #071524; color: var(--muted); }
+  .links.editing .lnk .lx { display: block; }
+  .lnk .lx:hover { color: var(--bad); border-color: var(--bad); }
+  .linkform { display: none; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .links.adding .linkform { display: flex; }
+  .linkform input { flex: 1 1 120px; min-width: 0; background: rgba(0,0,0,.35); border: 1px solid var(--line); border-radius: 8px;
+    color: var(--text); font: 12.5px inherit; padding: 6px 8px; outline: none; }
+  .linkform input:focus { border-color: var(--cyan); }
+  .linkform button { padding: 5px 10px; font-size: 12.5px; }
+
   /* ── today ── */
   .today { flex: 1; display: flex; flex-direction: column; }
   .progress { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
@@ -236,6 +256,17 @@
       <div class="phead"><span class="label">Skills</span>
         <button class="ghost" id="skillsHelp" title="How to add a skill">＋</button></div>
       <div class="skillgrid scroll" id="skills"></div>
+    </section>
+    <section class="panel pad links" id="linksPanel">
+      <div class="phead"><span class="label">Links</span>
+        <button class="ghost" id="linksEdit" title="Remove links">✎</button>
+        <button class="ghost" id="linksAdd" title="Add a link">＋</button></div>
+      <div class="linkrow" id="links"></div>
+      <form class="linkform" id="linkForm" autocomplete="off">
+        <input id="linkUrl" type="url" placeholder="Paste a link (https://…)" required aria-label="Link address">
+        <input id="linkName" placeholder="Name (optional)" maxlength="60" aria-label="Link name">
+        <button class="primary" type="submit">Add</button>
+      </form>
     </section>
     <section class="panel pad today">
       <div class="phead"><span class="label" id="todayLabel">Today</span>
@@ -515,6 +546,37 @@ $('skillCancel').onclick = () => setSkill(null);
 $('skillsHelp').onclick = () => toast('Add a skill',
   'Drop a .md file in ~/.jarvis/skills/ (frontmatter: name, icon, description, optional input; body is the prompt, {input} is what you type), or a Claude skill folder with a SKILL.md. Reload to see it.');
 
+// ───────── links ─────────
+async function loadLinks() {
+  let list = []; try { list = await api('/api/links'); } catch {}
+  const box = $('links'); box.innerHTML = '';
+  if (!list.length) { box.innerHTML = '<div class="none">Pin the sites you use every day: press ＋ and paste a link.</div>'; return; }
+  for (const l of list) {
+    const a = el('a', 'lnk', `<span class="lb" aria-hidden="true"></span><span class="ln"></span><button class="lx" title="Remove">✕</button>`);
+    a.href = l.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = l.url;
+    a.querySelector('.ln').textContent = l.name;
+    const badge = a.querySelector('.lb'); badge.textContent = (l.name.trim()[0] || '?').toUpperCase();
+    badge.style.background = `hsl(${[...l.name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)}, 70%, 68%)`;
+    a.querySelector('.lx').onclick = async (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (!confirm(`Remove “${l.name}”?`)) return;
+      await api('/api/links/' + l.id, { method: 'DELETE' }); loadLinks();
+    };
+    a.onclick = (e) => { if ($('linksPanel').classList.contains('editing')) e.preventDefault(); };
+    box.appendChild(a);
+  }
+}
+$('linksAdd').onclick = () => { const p = $('linksPanel'); p.classList.toggle('adding'); if (p.classList.contains('adding')) $('linkUrl').focus(); };
+$('linksEdit').onclick = () => { $('linksPanel').classList.toggle('editing'); $('linksEdit').classList.toggle('on'); };
+$('linkForm').onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    await api('/api/links', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: $('linkUrl').value, name: $('linkName').value }) });
+    $('linkUrl').value = ''; $('linkName').value = ''; $('linksPanel').classList.remove('adding'); loadLinks();
+  } catch (err) { toast('Link not added', err.message); }
+};
+
 // ───────── today ─────────
 async function refreshToday() {
   let t; try { t = await api('/api/today'); } catch { return; }
@@ -770,7 +832,7 @@ $('mic').onclick = () => toggleMic();
 document.addEventListener('keydown', (e) => { if (e.altKey && (e.key === 'v' || e.key === 'V' || e.code === 'KeyV')) { e.preventDefault(); toggleMic(); } });
 
 // ───────── boot ─────────
-connect(); newConv(); loadSkills(); refreshToday(); initTerminals(); refreshStatus(); refreshEdgex(); refreshVault();
+connect(); newConv(); loadSkills(); loadLinks(); refreshToday(); initTerminals(); refreshStatus(); refreshEdgex(); refreshVault();
 tick(); setInterval(tick, 1000);
 setInterval(refreshStatus, 10000);
 setInterval(refreshEdgex, 10000);

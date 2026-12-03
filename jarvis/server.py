@@ -200,6 +200,24 @@ async def toggle_today(line: int = Body(...), text: str = Body(...), done: bool 
         raise HTTPException(409, str(e))
 
 
+@app.get("/api/links")
+async def get_links():
+    return dashboard.list_links()
+
+
+@app.post("/api/links")
+async def post_link(url: str = Body(...), name: str = Body("")):
+    try:
+        return dashboard.add_link(url, name)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.delete("/api/links/{lid}")
+async def delete_link(lid: str):
+    return {"deleted": dashboard.remove_link(lid)}
+
+
 @app.get("/api/vault")
 async def get_vault():
     return await asyncio.to_thread(dashboard.vault_overview)

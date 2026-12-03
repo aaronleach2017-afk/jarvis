@@ -28,6 +28,7 @@ One screen, no tabs:
 | Today | Today's daily note from your vault as a checklist you can tick, plus what's scheduled today |
 | Chat | The conversation with Jarvis; switch conversations from the drop-down |
 | Terminals | Two shells. Each command runs to completion (no `vim`/`top`); `cd`, ↑/↓ history, Ctrl+C, Ctrl+L |
+| Links | Your everyday sites (Planner, Outlook, …) one click away. ＋ adds one, ✎ removes. Saved in `~/.jarvis/links.json` on your computer, never in this repo, and Jarvis can open them by name |
 | Live data | Your vault (note count, recently edited notes, which open in Obsidian) and EdgeX devices with their latest readings (amber = no reading for 15 min) |
 
 ### Skills
