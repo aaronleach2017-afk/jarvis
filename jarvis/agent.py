@@ -10,6 +10,7 @@ from typing import Any, Awaitable, Callable
 
 import anthropic
 
+from . import dashboard
 from . import tools as toolmod
 from .config import settings
 from .store import conversations, memory
@@ -54,6 +55,7 @@ def build_context_snapshot() -> str:
         f"Approval mode: {'auto-approve everything' if settings.auto_approve else 'ask for changes'}\n"
         f"Local tools: {plugins}\n\n"
         f"## What you remember about the user (snapshot at conversation start)\n{mem_text}\n"
+        f"{dashboard.context_section()}"
     )
 
 

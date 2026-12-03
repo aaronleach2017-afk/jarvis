@@ -14,7 +14,40 @@ act on your machine. You talk to it through a HUD-style web dashboard, by typing
 | Know the machine | `system_status`: CPU, RAM, disk, battery, top processes (also live gauges in the dashboard) |
 | Reach you | `notify` (desktop and dashboard notification), `open_url` |
 | Use the internet | Claude's built-in web search and web fetch |
+| Your notes and sensors | `search_vault`, `edgex_readings` (read-only) |
 | Grow | Plugins: drop a Python file in `~/.jarvis/plugins/` (see `plugins_example/weather.py`) |
+
+## The dashboard
+
+One screen, no tabs:
+
+| Area | What it shows |
+|---|---|
+| Header | Clock, CPU/RAM/disk (and battery), the model, and voice: 🎙 to talk (Alt+V), 🔈 to have replies spoken |
+| Skills | One button per skill. A button runs the skill at once, or asks you one question first |
+| Today | Today's daily note from your vault as a checklist you can tick, plus what's scheduled today |
+| Chat | The conversation with Jarvis; switch conversations from the drop-down |
+| Terminals | Two shells. Each command runs to completion (no `vim`/`top`); `cd`, ↑/↓ history, Ctrl+C, Ctrl+L |
+| Live data | Your vault (note count, recently edited notes, which open in Obsidian) and EdgeX devices with their latest readings (amber = no reading for 15 min) |
+
+### Skills
+
+Skills live in `~/.jarvis/skills/`. Seven starters are written on first run: Morning brief, Plan my day, Capture,
+Search vault, Sensor check, Machine health and End of day. Add your own as a Markdown file:
+
+```markdown
+---
+name: Fridge log
+icon: ❄
+description: Log today's fridge temperatures to my vault.
+input: Anything unusual? (optional)
+---
+Read the latest Temperature for every REFRIGERATOR-* and FREEZER-* device from EdgeX and append a table
+to today's daily note under "## Fridge log". Notes from me: {input}
+```
+
+`{input}` is replaced by what you type when the button asks its question. A Claude-style skill folder
+(`~/.jarvis/skills/<name>/SKILL.md`) works too. Reload the page to see new skills.
 
 The dashboard streams Jarvis's thinking, each tool call and its output live. It also has
 approve/deny prompts with an optional note, a list of conversations, scheduled tasks, memory,
@@ -49,6 +82,13 @@ The dashboard opens at <http://127.0.0.1:8765>.
 | `JARVIS_AUTO_APPROVE` | `0` | `1` skips every approval prompt. **Only do this if you fully trust it.** |
 | `JARVIS_WEB` | `1` | Web search/fetch on or off |
 | `JARVIS_PORT` | `8765` | Dashboard port |
+| `JARVIS_VAULT` | — | Your Obsidian vault, or any folder of Markdown notes |
+| `JARVIS_DAILY_DIR` / `JARVIS_DAILY_FORMAT` | from Obsidian's Daily Notes settings | Daily-note folder (relative to the vault) and file name, e.g. `Journal` and `%Y-%m-%d` |
+| `JARVIS_EDGEX` | `1` | Show EdgeX data when it answers; `0` hides it |
+| `JARVIS_EDGEX_DATA_URL` | `http://localhost:59880` | EdgeX core-data |
+| `JARVIS_EDGEX_METADATA_URL` | `http://localhost:59881` | EdgeX core-metadata |
+| `JARVIS_EDGEX_TOKEN` | — | JWT, if your EdgeX has security turned on |
+| `JARVIS_TERMINALS` | `1` on localhost | Dashboard terminals. Off by default if Jarvis listens beyond your machine, since they run anything typed |
 
 ## Write a plugin
 
