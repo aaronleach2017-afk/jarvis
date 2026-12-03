@@ -7,9 +7,10 @@ import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 
+from . import dashboard
 from . import tools as toolmod
 from .agent import Jarvis, history_for_display
 from .config import settings
@@ -179,6 +180,41 @@ async def status():
             "tools": sorted(toolmod.REGISTRY)}
 
 
+# ── one-screen dashboard data ──
+
+@app.get("/api/skills")
+async def list_skills():
+    return dashboard.public_skills()
+
+
+@app.get("/api/today")
+async def get_today():
+    return await asyncio.to_thread(dashboard.today)
+
+
+@app.post("/api/today/toggle")
+async def toggle_today(line: int = Body(...), text: str = Body(...), done: bool = Body(...)):
+    try:
+        return await asyncio.to_thread(dashboard.toggle_item, line, text, done)
+    except (ValueError, OSError) as e:
+        raise HTTPException(409, str(e))
+
+
+@app.get("/api/vault")
+async def get_vault():
+    return await asyncio.to_thread(dashboard.vault_overview)
+
+
+@app.get("/api/edgex")
+async def get_edgex():
+    return await asyncio.to_thread(dashboard.edgex_snapshot)
+
+
+@app.get("/api/terminals")
+async def get_terminals():
+    return dashboard.terminals.state()
+
+
 @app.websocket("/ws")
 async def ws_endpoint(ws: WebSocket):
     # Only accept the dashboard served from this machine (blocks other websites in your browser).
@@ -197,6 +233,12 @@ async def ws_endpoint(ws: WebSocket):
             kind = msg.get("type")
             if kind == "chat":
                 text = (msg.get("text") or "").strip()
+                if msg.get("skill"):
+                    text = dashboard.skill_prompt(str(msg["skill"]), text)
+                    if text is None:
+                        await ws.send_json({"type": "error", "conversation_id": msg.get("conversation_id"),
+                                            "text": "That skill no longer exists. Reload the dashboard."})
+                        continue
                 if not text:
                     continue
                 cid = msg.get("conversation_id")
@@ -208,6 +250,11 @@ async def ws_endpoint(ws: WebSocket):
                                         "text": "I'm still working on this one. Stop me or wait."})
             elif kind == "approve":
                 hub.resolve_approval(msg["request_id"], bool(msg.get("approved")), msg.get("note", ""))
+            elif kind == "term_run" and settings.terminals:
+                asyncio.create_task(dashboard.terminals.run(str(msg.get("term")), str(msg.get("command", "")),
+                                                            hub.broadcast))
+            elif kind == "term_kill" and settings.terminals:
+                asyncio.create_task(dashboard.terminals.interrupt(str(msg.get("term"))))
             elif kind == "stop":
                 task = hub.running.get(msg.get("conversation_id"))
                 if task:

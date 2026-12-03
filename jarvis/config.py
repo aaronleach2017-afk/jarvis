@@ -43,9 +43,27 @@ class Settings:
     port: int = int(os.environ.get("JARVIS_PORT", "8765"))
     user_name: str = os.environ.get("JARVIS_USER_NAME", "")
 
+    # Dashboard: notes vault (Obsidian or any folder of Markdown files)
+    vault: Path | None = field(default_factory=lambda: Path(os.environ["JARVIS_VAULT"]).expanduser()
+                               if os.environ.get("JARVIS_VAULT") else None)
+    daily_dir: str = os.environ.get("JARVIS_DAILY_DIR", "")          # "" = Obsidian's setting, else a guess
+    daily_format: str = os.environ.get("JARVIS_DAILY_FORMAT", "")    # strftime, e.g. %Y-%m-%d
+
+    # Dashboard: EdgeX Foundry (used only if it answers)
+    edgex: bool = _bool("JARVIS_EDGEX", True)
+    edgex_data_url: str = os.environ.get("JARVIS_EDGEX_DATA_URL", "http://localhost:59880")
+    edgex_metadata_url: str = os.environ.get("JARVIS_EDGEX_METADATA_URL", "http://localhost:59881")
+    edgex_token: str = os.environ.get("JARVIS_EDGEX_TOKEN", "")
+
+    # Dashboard terminals run whatever you type. On by default only while Jarvis listens on localhost.
+    terminals: bool | None = None
+
     def __post_init__(self) -> None:
-        for sub in ("conversations", "plugins"):
+        for sub in ("conversations", "plugins", "skills"):
             (self.home / sub).mkdir(parents=True, exist_ok=True)
+        if self.terminals is None:
+            local = self.host in ("127.0.0.1", "localhost", "::1")
+            self.terminals = _bool("JARVIS_TERMINALS", local)
 
     @property
     def conversations_dir(self) -> Path:
@@ -54,6 +72,10 @@ class Settings:
     @property
     def plugins_dir(self) -> Path:
         return self.home / "plugins"
+
+    @property
+    def skills_dir(self) -> Path:
+        return self.home / "skills"
 
 
 settings = Settings()
