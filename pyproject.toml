@@ -1,0 +1,15 @@
+[project]
+name = "jarvis-os"
+version = "0.1.0"
+description = "A personal agentic OS powered by Claude"
+requires-python = ">=3.10"
+dependencies = ["anthropic>=2.16", "fastapi>=0.110", "uvicorn[standard]>=0.29", "psutil>=5.9"]
+
+[project.scripts]
+jarvis = "jarvis.__main__:main"
+
+[tool.setuptools]
+packages = ["jarvis"]
+
+[tool.setuptools.package-data]
+jarvis = ["static/*"]

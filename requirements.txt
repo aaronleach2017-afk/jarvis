@@ -1,0 +1,4 @@
+anthropic>=2.16
+fastapi>=0.110
+uvicorn[standard]>=0.29
+psutil>=5.9
